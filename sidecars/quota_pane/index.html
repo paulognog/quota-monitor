@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor de Cotas</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0f1012;
+      --foreground: #ececf1;
+      --card: #16181d;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.08);
+      --secondary: rgba(255, 255, 255, 0.07);
+      --secondary-foreground: #c5c7d3;
+      --muted-foreground: #8f93a3;
+      --success: #7aae66;
+      --primary: #4f8ff7;
+      --warning: #eab308;
+      --destructive: #ef4444;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--background, #0f1012);
+      color: var(--foreground, #ececf1);
+      font-family: var(--font-family, "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(128, 128, 140, 0.28);
+      border-radius: 9999px;
+    }
+    .wrapper {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--card-border, var(--border));
+      font-size: 12px;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+      color: var(--foreground);
+      min-width: 0;
+      flex: 1;
+    }
+    .header-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      letter-spacing: -0.01em;
+    }
+    .tier-pill {
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 1.2;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(79, 143, 247, 0.14);
+      border: 1px solid rgba(79, 143, 247, 0.28);
+      color: #8ab4f8;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--success);
+      box-shadow: 0 0 6px rgba(122, 174, 102, 0.6);
+      flex-shrink: 0;
+    }
+    .status-dot.error {
+      background: var(--destructive);
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
+    }
+    .mono {
+      font-family: var(--editor-font-family, "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+      font-variant-numeric: tabular-nums;
+    }
+    .snapshot-time {
+      color: var(--muted-foreground);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      transition: background 150ms ease, color 150ms ease;
+    }
+    .snapshot-time:hover {
+      background: var(--secondary);
+      color: var(--foreground);
+    }
+    .reload-banner {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(234, 179, 8, 0.1);
+      border: 1px solid rgba(234, 179, 8, 0.3);
+      color: var(--warning);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .pools-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pool-card {
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--card-border, var(--border));
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: border-color 180ms ease;
+    }
+    .pool-card:hover {
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+    .pool-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pool-name {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--foreground);
+      line-height: 1.3;
+      min-width: 0;
+      letter-spacing: -0.01em;
+    }
+    .pool-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .pool-badge {
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 1.2;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      white-space: nowrap;
+    }
+    .pool-badge.notice {
+      background: rgba(234, 179, 8, 0.14);
+      color: var(--warning);
+    }
+    .pool-badge.danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: var(--destructive);
+    }
+    .pool-pct {
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--foreground);
+      white-space: nowrap;
+    }
+    .buckets-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .bucket-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .bucket-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .bucket-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--secondary-foreground);
+    }
+    .bucket-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .bucket-pct {
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--foreground);
+      white-space: nowrap;
+    }
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 350ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .bucket-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+      color: var(--muted-foreground);
+    }
+    .pool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding-top: 1px;
+    }
+    .chip {
+      font-size: 10.5px;
+      line-height: 1.25;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: var(--muted-foreground);
+    }
+    .chip.highlight {
+      color: var(--foreground);
+      background: rgba(122, 174, 102, 0.1);
+      border-color: rgba(122, 174, 102, 0.32);
+    }
+    .chip.warn {
+      color: var(--warning);
+      border-color: rgba(234, 179, 8, 0.32);
+      background: rgba(234, 179, 8, 0.08);
+    }
+    .pool-notice {
+      font-size: 11px;
+      color: var(--warning);
+      opacity: 0.92;
+      line-height: 1.35;
+    }
+    .pool-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 2px;
+      font-size: 11px;
+      color: var(--muted-foreground);
+    }
+    .pool-timer {
+      white-space: nowrap;
+    }
+    .locked-note {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px dashed rgba(255, 255, 255, 0.1);
+      font-size: 11px;
+      color: var(--muted-foreground);
+      line-height: 1.35;
+    }
+    .locked-note strong {
+      color: var(--secondary-foreground);
+      font-weight: 500;
+    }
+    .empty-state {
+      padding: 18px 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px dashed var(--card-border);
+    }
+    .footer {
+      padding-top: 8px;
+      border-top: 1px solid var(--card-border, var(--border));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted-foreground);
+    }
+  </style>
+  <script src="/preload.js"></script>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <div class="header-left">
+        <span id="status-dot" class="status-dot"></span>
+        <span class="header-title">Monitor de Cotas</span>
+        <span id="tier-pill" class="tier-pill" style="display: none;"></span>
+      </div>
+      <span id="snapshot-time" class="mono snapshot-time" title="Clique para atualizar agora">Leitura: --:--</span>
+    </div>
+
+    <div id="reload-banner" class="reload-banner" style="display: none;">
+      <strong>Backend atualizado!</strong> Desative e reative o plugin em <em>Customizations</em> para carregar as duas barras (5h + Semanal).
+    </div>
+
+    <div id="pools-container" class="pools-container">
+      <div class="empty-state">Carregando cotas dos modelos...</div>
+    </div>
+
+    <div id="locked-container"></div>
+
+    <div class="footer">
+      <span>Auto <strong>15s</strong> • Clique em Leitura p/ atualizar</span>
+      <span id="clock-now" class="mono"></span>
+    </div>
+  </div>
+
+  <script>
+    const THEME_STORAGE_KEY = 'quota_monitor_theme_vars_v1';
+
+    (function restoreSavedTheme() {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(THEME_STORAGE_KEY) || 'null');
+        if (saved && typeof saved === 'object') {
+          for (const [key, val] of Object.entries(saved)) {
+            if (typeof val === 'string' && !document.documentElement.style.getPropertyValue(key)) {
+              document.documentElement.style.setProperty(key, val);
+            }
+          }
+        }
+      } catch {}
+    })();
+
+    window.addEventListener('message', (event) => {
+      const vars = event?.data?.type === 'theme-change' ? event?.data?.payload?.cssVariables : null;
+      if (vars && typeof vars === 'object') {
+        try {
+          sessionStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(vars));
+        } catch {}
+      }
+    });
+
+    let knownUiVersion = null;
+    let currentQuotaGroups = [];
+    let currentRawModels = [];
+    let currentPools = [];
+    let currentLocked = [];
+    let resetRefreshScheduled = false;
+
+    const FAMILY_ORDER = [
+      'Gemini 4 Carbon',
+      'Gemini 4 Neon',
+      'Gemini 4 Hydrogen',
+      'Gemini 3.8 Flash',
+      'Gemini 4 Argon',
+      'Orchestrator',
+      'Claude Opus',
+      'Claude Sonnet',
+      'GPT-OSS'
+    ];
+
+    const VARIANT_ORDER = {
+      Low: 1,
+      Medium: 2,
+      High: 3,
+      XHigh: 4,
+      Thinking: 5,
+      Carbon: 6,
+      Neon: 7,
+      Argon: 8,
+      Hydrogen: 9
+    };
+
+    const WINDOW_ORDER = {
+      '5h': 1,
+      daily: 2,
+      weekly: 3,
+      monthly: 4
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function fetchApi(path) {
+      const f = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
+      const res = await f(path, { method: 'GET' });
+      return res.json();
+    }
+
+    function shortVariant(v) {
+      const map = {
+        Low: 'L',
+        Medium: 'M',
+        High: 'H',
+        XHigh: 'XH',
+        Thinking: 'Thinking'
+      };
+      return map[v] || v;
+    }
+
+    function sortVariants(arr) {
+      return [...arr].sort((a, b) => (VARIANT_ORDER[a] || 99) - (VARIANT_ORDER[b] || 99) || a.localeCompare(b));
+    }
+
+    function isDeprecationTag(tag) {
+      return /^(Notice|Leaving Soon|Deprecated)$/i.test(String(tag || '').trim());
+    }
+
+    function parseModel(m, legacyFallback) {
+      const label = String(m.label || 'Modelo').trim();
+      const tag = String(m.tag || '').trim();
+      const tagDescription = String(m.tagDescription || '').trim();
+      let frac = typeof m.remainingFraction === 'number' ? m.remainingFraction : 1;
+      if (legacyFallback && frac === 1 && m.resetTime) {
+        frac = 0;
+      }
+      const pct = Math.max(0, Math.min(100, frac * 100));
+
+      const match = label.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+      const base = match ? match[1].trim() : label;
+      const variant = match ? match[2].trim() : '';
+
+      const lower = label.toLowerCase();
+      const group = (lower.includes('gemini') || lower.includes('orchestrator')) ? 'google' : 'partner';
+
+      return {
+        label,
+        base,
+        variant,
+        tag,
+        tagDescription,
+        pct,
+        frac,
+        resetTime: m.resetTime || null,
+        group
+      };
+    }
+
+    function familySortScore(base) {
+      const idx = FAMILY_ORDER.findIndex((prefix) => base.startsWith(prefix));
+      return idx === -1 ? 999 : idx;
+    }
+
+    function translateGroupTitle(displayName) {
+      const raw = String(displayName || '').trim();
+      if (/^Gemini Models$/i.test(raw)) return 'Modelos Gemini';
+      if (/^Claude and GPT models$/i.test(raw)) return 'Claude & GPT';
+      return raw || 'Modelos';
+    }
+
+    function translateWindowLabel(bucket) {
+      const w = String(bucket.window || '').toLowerCase();
+      if (w === '5h') return 'Ciclo de 5h';
+      if (w === 'weekly') return 'Limite Semanal';
+      if (w === 'daily') return 'Limite Diário';
+      const dn = String(bucket.displayName || '').trim();
+      if (/five hour/i.test(dn)) return 'Ciclo de 5h';
+      if (/weekly/i.test(dn)) return 'Limite Semanal';
+      return dn || 'Cota';
+    }
+
+    function getBucketColor(windowKey, displayPct, isReset) {
+      if (isReset || displayPct >= 60) {
+        if (String(windowKey || '').toLowerCase() === 'weekly') {
+          return 'var(--primary, #4f8ff7)';
+        }
+        return 'var(--success, #7aae66)';
+      }
+      if (displayPct > 15) return 'var(--warning, #eab308)';
+      return 'var(--destructive, #ef4444)';
+    }
+
+    function extractPtDate(text) {
+      const months = {
+        jan: '01', january: '01',
+        feb: '02', february: '02',
+        mar: '03', march: '03',
+        apr: '04', april: '04',
+        may: '05',
+        jun: '06', june: '06',
+        jul: '07', july: '07',
+        aug: '08', august: '08',
+        sep: '09', sept: '09', september: '09',
+        oct: '10', october: '10',
+        nov: '11', november: '11',
+        dec: '12', december: '12'
+      };
+      const m = String(text || '').match(
+        /\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:,\s*(\d{4}))?\b/i
+      );
+      if (!m) return null;
+      const mm = months[m[1].toLowerCase()];
+      if (!mm) return null;
+      const dd = String(m[2]).padStart(2, '0');
+      return m[3] ? `${dd}/${mm}/${m[3]}` : `${dd}/${mm}`;
+    }
+
+    function shortFamilyName(base) {
+      return String(base || '')
+        .replace(/^Gemini 4 /, '')
+        .replace(/^Gemini /, '');
+    }
+
+    function buildNoticesHtml(sortedFamilies) {
+      const noticeFams = sortedFamilies.filter((f) => f.hasNotice);
+      if (!noticeFams.length) return '';
+
+      const byMsg = new Map();
+      for (const fam of noticeFams) {
+        const desc =
+          fam.noticeDescs.find((d) => /removed|no longer|leaving|Nov|Dec/i.test(d)) ||
+          fam.noticeDescs[0] ||
+          '';
+        const ptDate = extractPtDate(desc);
+        let suffix = 'com aviso de encerramento.';
+        if ((/will be removed|leaving/i.test(desc)) && ptDate) {
+          suffix = `saída programada para ${ptDate}.`;
+        } else if (/no longer be available/i.test(desc) && ptDate) {
+          suffix = `acesso encerra em ${ptDate} neste plano.`;
+        } else if (desc) {
+          suffix = desc;
+        }
+        if (!byMsg.has(suffix)) byMsg.set(suffix, []);
+        byMsg.get(suffix).push(shortFamilyName(fam.base));
+      }
+
+      const lines = [];
+      for (const [suffix, names] of byMsg.entries()) {
+        lines.push(`${escapeHtml(names.join(', '))}: ${escapeHtml(suffix)}`);
+      }
+      return `<div class="pool-notice">${lines.join('<br>')}</div>`;
+    }
+
+    function buildFamiliesMap(parsedModels) {
+      const families = new Map();
+      for (const m of parsedModels) {
+        if (!families.has(m.base)) {
+          families.set(m.base, {
+            base: m.base,
+            variants: [],
+            fullLabels: [],
+            tags: new Set(),
+            hasNotice: false,
+            noticeDescs: []
+          });
+        }
+        const fam = families.get(m.base);
+        if (m.variant && !fam.variants.includes(m.variant)) {
+          fam.variants.push(m.variant);
+        }
+        fam.fullLabels.push(m.label);
+        if (m.tag) fam.tags.add(m.tag);
+        if (isDeprecationTag(m.tag)) {
+          fam.hasNotice = true;
+        }
+        if (m.tagDescription && !fam.noticeDescs.includes(m.tagDescription)) {
+          fam.noticeDescs.push(m.tagDescription);
+        }
+      }
+      return families;
+    }
+
+    function renderChipsAndNotices(familiesMap) {
+      const sortedFamilies = Array.from(familiesMap.values())
+        .sort((a, b) => familySortScore(a.base) - familySortScore(b.base));
+
+      if (!sortedFamilies.length) {
+        return { chipsHtml: '', noticeHtml: '' };
+      }
+
+      const chipsHtml = sortedFamilies.map((fam) => {
+        const shortBase = shortFamilyName(fam.base);
+        const vars = sortVariants(fam.variants).map(shortVariant).join('/');
+        const baseChip = vars ? `${shortBase} (${vars})` : shortBase;
+        const chipLabel = fam.hasNotice ? `${baseChip} • Aviso` : baseChip;
+        const isHighlight = /carbon|neon/i.test(fam.base);
+        const cls = fam.hasNotice ? 'chip warn' : (isHighlight ? 'chip highlight' : 'chip');
+        const tooltipParts = [fam.fullLabels.join(', ')];
+        if (fam.noticeDescs.length) tooltipParts.push(fam.noticeDescs.join(' | '));
+        return `<span class="${cls}" title="${escapeHtml(tooltipParts.join(' — '))}">${escapeHtml(chipLabel)}</span>`;
+      }).join('');
+
+      const noticeHtml = buildNoticesHtml(sortedFamilies);
+      return { chipsHtml: `<div class="pool-chips">${chipsHtml}</div>`, noticeHtml };
+    }
+
+    function matchModelsForQuotaGroup(qGroup, parsedModels) {
+      const desc = String(qGroup.description || '');
+      const colonIdx = desc.indexOf(':');
+      const listed = colonIdx !== -1
+        ? desc.slice(colonIdx + 1).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+        : [];
+
+      const isGeminiGroup = /gemini/i.test(qGroup.displayName || '');
+
+      return parsedModels.filter((m) => {
+        if (listed.length) {
+          const labelLow = m.label.toLowerCase();
+          const baseLow = m.base.toLowerCase();
+          if (listed.some((item) => labelLow === item || baseLow === item || labelLow.startsWith(item + ' '))) {
+            return true;
+          }
+          return false;
+        }
+        return isGeminiGroup ? m.group === 'google' : m.group === 'partner';
+      });
+    }
+
+    function formatCountdown(targetIso) {
+      if (!targetIso) return 'Disponível para uso';
+      const now = new Date();
+      const target = new Date(targetIso);
+      const diffMs = target - now;
+      if (diffMs <= 0) {
+        return 'Renovado! (100% livre)';
+      }
+      const totalSec = Math.floor(diffMs / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hours = Math.floor((totalSec % 86400) / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+
+      const pad = (n) => String(n).padStart(2, '0');
+      if (days > 0) {
+        return `Renova em ${days}d ${pad(hours)}h ${pad(mins)}m`;
+      }
+      return `Renova em ${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+    }
+
+    function formatLocalResetTime(targetIso) {
+      if (!targetIso) return '';
+      const d = new Date(targetIso);
+      return d.toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function formatTimerText(resetIso) {
+      if (!resetIso) return 'Sem janela ativa de reset';
+      return `${formatCountdown(resetIso)} (${formatLocalResetTime(resetIso)})`;
+    }
+
+    /* --- Fallback para backend legado (version < 5) --- */
+    function buildPoolTitle(bucket) {
+      const bases = Array.from(bucket.families.keys()).sort((a, b) => familySortScore(a) - familySortScore(b));
+      if (bucket.group === 'google') {
+        const g4 = [];
+        const others = [];
+        for (const b of bases) {
+          if (b.startsWith('Gemini 4 ')) {
+            g4.push(b.replace('Gemini 4 ', ''));
+          } else if (b === 'Orchestrator') {
+            others.push('Orch');
+          } else if (b.startsWith('Gemini ')) {
+            others.push(b.replace('Gemini ', ''));
+          } else {
+            others.push(b);
+          }
+        }
+        const parts = [];
+        if (g4.length >= 2) {
+          parts.push(`Gemini 4 (${g4.join(' / ')})`);
+        } else if (g4.length === 1) {
+          parts.push(`Gemini 4 ${g4[0]}`);
+        }
+        const visibleOthers = g4.length >= 2 ? others.filter((o) => o !== 'Orch') : others;
+        if (visibleOthers.length) {
+          parts.push(visibleOthers.join(' • '));
+        }
+        return parts.join(' & ') || 'Modelos Gemini';
+      }
+
+      const claudes = bases.filter((b) => b.startsWith('Claude '));
+      const nonClaudes = bases.filter((b) => !b.startsWith('Claude '));
+      const parts = [];
+      if (claudes.length >= 2) {
+        const versions = new Set(claudes.map((c) => {
+          const vm = c.match(/Claude\s+(?:Sonnet|Opus|Haiku)\s+([\d.]+)/i);
+          return vm ? vm[1] : '';
+        }).filter(Boolean));
+        const subs = claudes.map((c) => c.replace(/^Claude\s+/i, '').replace(/\s+[\d.]+$/, ''));
+        const ver = versions.size === 1 ? ` ${Array.from(versions)[0]}` : '';
+        parts.push(`Claude${ver} (${subs.join(' / ')})`);
+      } else if (claudes.length === 1) {
+        parts.push(claudes[0]);
+      }
+      if (nonClaudes.length) {
+        parts.push(nonClaudes.join(' & '));
+      }
+      return parts.join(' & ') || bases.join(' & ');
+    }
+
+    function buildFallbackPoolBadge(bucket, isReset) {
+      if (!bucket.resetIso) return { text: 'Sem limite fixo', isNotice: false };
+      if (isReset) return { text: 'Renovado', isNotice: false };
+      const diffHours = (new Date(bucket.resetIso) - new Date()) / 3600000;
+      if (diffHours > 24) return { text: 'Ciclo Semanal', isNotice: false };
+      if (diffHours > 5.5) return { text: 'Ciclo Longo', isNotice: false };
+      return { text: 'Ciclo de 5h', isNotice: false };
+    }
+
+    function buildPools(rawModels, legacyFallback) {
+      const buckets = new Map();
+      for (const raw of rawModels) {
+        const m = parseModel(raw, legacyFallback);
+        const resetMin = m.resetTime ? Math.floor(Date.parse(m.resetTime) / 60000) : 'none';
+        const pctKey = m.pct.toFixed(1);
+        const key = `${m.group}|${pctKey}|${resetMin}`;
+
+        if (!buckets.has(key)) {
+          buckets.set(key, {
+            id: key.replace(/[^a-z0-9]/gi, '_'),
+            group: m.group,
+            pct: m.pct,
+            resetIso: m.resetTime,
+            models: []
+          });
+        }
+        buckets.get(key).models.push(m);
+      }
+
+      const list = Array.from(buckets.values()).map((b) => ({
+        ...b,
+        families: buildFamiliesMap(b.models)
+      }));
+
+      list.sort((a, b) => (a.group === b.group ? a.pct - b.pct : a.group === 'google' ? -1 : 1));
+      return list;
+    }
+
+    function renderQuotaGroups() {
+      const now = new Date();
+      const parsedModels = currentRawModels.map((m) => parseModel(m, false));
+
+      return currentQuotaGroups.map((qGroup) => {
+        const title = translateGroupTitle(qGroup.displayName);
+        const matchedModels = matchModelsForQuotaGroup(qGroup, parsedModels);
+        const familiesMap = buildFamiliesMap(matchedModels);
+        const { chipsHtml, noticeHtml } = renderChipsAndNotices(familiesMap);
+
+        const sortedBuckets = [...(qGroup.buckets || [])].sort(
+          (a, b) => (WINDOW_ORDER[String(a.window || '').toLowerCase()] || 99) - (WINDOW_ORDER[String(b.window || '').toLowerCase()] || 99)
+        );
+
+        let minPct = 100;
+        const bucketsHtml = sortedBuckets.map((b) => {
+          const hasReset = Boolean(b.resetTime);
+          const isReset = hasReset && (new Date(b.resetTime) - now) <= 0;
+          const rawPct = typeof b.remainingFraction === 'number' ? b.remainingFraction * 100 : 100;
+          const roundedPct = rawPct > 0 && rawPct < 1 ? 1 : Math.round(rawPct);
+          const displayPct = isReset ? 100 : Math.max(0, Math.min(100, roundedPct));
+          if (displayPct < minPct) minPct = displayPct;
+
+          const barWidth = displayPct === 0 ? 1.5 : displayPct;
+          const color = getBucketColor(b.window, displayPct, isReset);
+          const wLabel = translateWindowLabel(b);
+
+          return `
+            <div class="bucket-row" title="${escapeHtml(b.description || wLabel)}">
+              <div class="bucket-head">
+                <span class="bucket-title">
+                  <span class="bucket-dot" style="background: ${color};"></span>
+                  ${escapeHtml(wLabel)}
+                </span>
+                <span class="mono bucket-pct">${displayPct}% livre</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: ${barWidth}%; background: ${color};"></div>
+              </div>
+              <div class="bucket-foot">
+                <span class="mono pool-timer" data-reset-iso="${escapeHtml(b.resetTime || '')}" data-pct="${displayPct}">${escapeHtml(formatTimerText(b.resetTime))}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        let headerBadgeCls = 'pool-badge';
+        let headerBadgeText = `${sortedBuckets.length} janelas`;
+        if (sortedBuckets.length === 2) {
+          headerBadgeText = '5h + Semanal';
+        }
+        if (minPct === 0) {
+          headerBadgeCls = 'pool-badge danger';
+          headerBadgeText = 'Limite atingido';
+        } else if (minPct <= 15) {
+          headerBadgeCls = 'pool-badge notice';
+          headerBadgeText = `Atenção • ${minPct}%`;
+        }
+
+        return `
+          <div class="pool-card">
+            <div class="pool-top">
+              <div class="pool-name">${escapeHtml(title)}</div>
+              <div class="pool-right">
+                <span class="${headerBadgeCls}">${escapeHtml(headerBadgeText)}</span>
+              </div>
+            </div>
+            <div class="buckets-list">${bucketsHtml}</div>
+            ${chipsHtml}
+            ${noticeHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderFallbackPools() {
+      const now = new Date();
+      return currentPools.map((bucket) => {
+        const hasReset = Boolean(bucket.resetIso);
+        const isReset = hasReset && (new Date(bucket.resetIso) - now) <= 0;
+        const rawPct = bucket.pct > 0 && bucket.pct < 1 ? 1 : Math.round(bucket.pct);
+        const displayPct = isReset ? 100 : rawPct;
+        const barWidth = displayPct === 0 ? 1.5 : displayPct;
+        const diffHours = hasReset ? (new Date(bucket.resetIso) - now) / 3600000 : 0;
+        const barColor = getBucketColor(diffHours > 24 ? 'weekly' : '5h', displayPct, isReset);
+        const badge = buildFallbackPoolBadge(bucket, isReset);
+        const title = buildPoolTitle(bucket);
+        const { chipsHtml, noticeHtml } = renderChipsAndNotices(bucket.families);
+
+        return `
+          <div class="pool-card">
+            <div class="pool-top">
+              <div class="pool-name">${escapeHtml(title)}</div>
+              <div class="pool-right">
+                <span class="pool-badge">${escapeHtml(badge.text)}</span>
+                <span class="mono pool-pct">${displayPct}% livre</span>
+              </div>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: ${barWidth}%; background: ${barColor};"></div>
+            </div>
+            ${chipsHtml}
+            ${noticeHtml}
+            <div class="pool-bottom">
+              <span class="mono pool-timer" data-reset-iso="${escapeHtml(bucket.resetIso || '')}" data-pct="${displayPct}">${escapeHtml(formatTimerText(bucket.resetIso))}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function render(errorMsg) {
+      const container = document.getElementById('pools-container');
+      const lockedEl = document.getElementById('locked-container');
+      const dot = document.getElementById('status-dot');
+
+      const hasGroups = currentQuotaGroups.length > 0;
+      const hasPools = currentPools.length > 0;
+
+      if (errorMsg) {
+        if (dot) dot.classList.add('error');
+        if (!hasGroups && !hasPools) {
+          container.innerHTML = `<div class="empty-state">Erro ao ler cotas: ${escapeHtml(errorMsg)}</div>`;
+          if (lockedEl) lockedEl.innerHTML = '';
+          return;
+        }
+      } else if (dot) {
+        dot.classList.remove('error');
+      }
+
+      if (!hasGroups && !hasPools) {
+        container.innerHTML = `<div class="empty-state">Nenhum modelo com cota retornado pelo servidor.</div>`;
+        if (lockedEl) lockedEl.innerHTML = '';
+        return;
+      }
+
+      container.innerHTML = hasGroups ? renderQuotaGroups() : renderFallbackPools();
+
+      if (lockedEl) {
+        if (currentLocked.length) {
+          const names = currentLocked.map((m) => escapeHtml(m.label)).join(', ');
+          const titles = currentLocked.map((m) => `${m.label}: ${m.tagDescription || m.tag}`).join(' | ');
+          const suffix = /Ultra/i.test(titles) ? ' (exclusivo Ultra)' : '';
+          lockedEl.innerHTML = `<div class="locked-note" title="${escapeHtml(titles)}">Indisponível no plano atual: <strong>${names}</strong>${suffix}</div>`;
+        } else {
+          lockedEl.innerHTML = '';
+        }
+      }
+    }
+
+    async function syncFromServer() {
+      try {
+        const data = await fetchApi('/api/quotas');
+        if (data?.uiVersion) {
+          if (knownUiVersion && knownUiVersion !== data.uiVersion) {
+            location.reload();
+            return;
+          }
+          knownUiVersion = data.uiVersion;
+        }
+
+        const reloadBanner = document.getElementById('reload-banner');
+        if (reloadBanner) {
+          reloadBanner.style.display = (data?.ok && (data.version || 0) < 5) ? 'block' : 'none';
+        }
+
+        const tierEl = document.getElementById('tier-pill');
+        if (tierEl) {
+          const tLabel = data?.tierName || (data?.planName ? `Plano ${data.planName}` : '');
+          if (tLabel) {
+            tierEl.textContent = tLabel;
+            tierEl.style.display = 'inline-block';
+          }
+        }
+
+        if (data?.ok) {
+          currentQuotaGroups = Array.isArray(data.quotaGroups) ? data.quotaGroups : [];
+          currentRawModels = Array.isArray(data.models) ? data.models : [];
+          currentPools = currentQuotaGroups.length ? [] : buildPools(currentRawModels, !data.version);
+          currentLocked = Array.isArray(data.lockedModels) ? data.lockedModels : [];
+          resetRefreshScheduled = false;
+
+          const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          const snapEl = document.getElementById('snapshot-time');
+          if (snapEl) snapEl.textContent = `Leitura: ${nowStr}`;
+          render(null);
+        } else {
+          render(data?.error || 'Resposta inválida da API');
+        }
+      } catch (e) {
+        console.error(e);
+        render(String(e?.message || e));
+      }
+    }
+
+    function tick() {
+      const now = new Date();
+      const nowMs = now.getTime();
+      let shouldSyncAfterReset = false;
+
+      document.querySelectorAll('[data-reset-iso]').forEach((el) => {
+        const iso = el.getAttribute('data-reset-iso');
+        if (!iso) return;
+        el.textContent = formatTimerText(iso);
+        const pct = Number(el.getAttribute('data-pct') || '100');
+        if ((Date.parse(iso) - nowMs) <= 0 && pct < 100) {
+          shouldSyncAfterReset = true;
+        }
+      });
+
+      if (shouldSyncAfterReset && !resetRefreshScheduled) {
+        resetRefreshScheduled = true;
+        setTimeout(syncFromServer, 2000);
+      }
+
+      const clock = document.getElementById('clock-now');
+      if (clock) {
+        clock.textContent = now.toLocaleTimeString('pt-BR');
+      }
+    }
+
+    document.getElementById('snapshot-time').addEventListener('click', syncFromServer);
+
+    tick();
+    syncFromServer();
+    setInterval(tick, 1000);
+    setInterval(syncFromServer, 15000);
+  </script>
+</body>
+</html>

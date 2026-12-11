@@ -1,0 +1,12 @@
+{
+  "name": "quota-monitor",
+  "displayName": "Monitor de Cotas",
+  "description": "Painel lateral fixo com monitoramento em tempo real das cotas de modelos (Gemini, Claude, GPT) e cronômetro regressivo de renovação.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Abra o painel do Monitor de Cotas na barra lateral",
+    "Como estão minhas cotas de modelos agora?",
+    "Qual modelo está com mais cota disponível para programar?"
+  ]
+}

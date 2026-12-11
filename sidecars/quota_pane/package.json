@@ -1,0 +1,6 @@
+{
+  "name": "quota_pane",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Real-time model quota monitor sidecar for Antigravity 2.0"
+}

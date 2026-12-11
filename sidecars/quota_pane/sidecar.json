@@ -1,0 +1,21 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "Monitor de Cotas",
+  "description": "Painel lateral fixo com monitoramento em tempo real das cotas de modelos (Gemini, Claude, GPT) e cronômetro regressivo de renovação.",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "Cotas",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "Cotas"
+      }
+    ]
+  }
+}
